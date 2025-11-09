@@ -7,4 +7,11 @@ if (!supabaseUrl || !supabaseAnonKey) {
   throw new Error("Supabase URL and anon key are required. Check your .env file.");
 }
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+// Create the client with session persistence enabled
+export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  auth: {
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true,
+  },
+});

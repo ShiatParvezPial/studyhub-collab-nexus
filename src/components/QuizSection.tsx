@@ -5,23 +5,34 @@ import { useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 
-
 const QuizSection = () => {
   const navigate = useNavigate();
   const [quizzes, setQuizzes] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [session, setSession] = useState<any>(null);
 
   useEffect(() => {
+    // Fetch quizzes
     loadQuizzes();
+
+    // Check current session
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+    });
+
+    // Listen for session changes (login/logout)
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSession(session);
+    });
+
+    return () => {
+      listener.subscription.unsubscribe();
+    };
   }, []);
 
   const loadQuizzes = async () => {
     try {
-      const { data, error } = await supabase
-        .from("quizzes")
-        .select("*")
-        .limit(3);
-
+      const { data, error } = await supabase.from("quizzes").select("*").limit(3);
       if (error) throw error;
       setQuizzes(data || []);
     } catch (error) {
@@ -35,6 +46,10 @@ const QuizSection = () => {
     navigate(`/quiz/${quizId}`);
   };
 
+  const handleCreateQuiz = () => {
+    navigate("/create-quiz");
+  };
+
   return (
     <section className="py-20 px-4 bg-background" id="quizzes">
       <div className="container mx-auto max-w-7xl">
@@ -44,25 +59,23 @@ const QuizSection = () => {
             <Brain className="w-4 h-4 text-secondary" />
             <span className="text-sm font-medium text-secondary">Practice Makes Perfect</span>
           </div>
-          <h2 className="text-4xl md:text-5xl font-bold text-foreground">
-            Quiz Yourself
-          </h2>
+          <h2 className="text-4xl md:text-5xl font-bold text-foreground">Quiz Yourself</h2>
           <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
             Create quizzes to prepare for your CS exams
           </p>
         </div>
 
-        {/* Sample Quizzes */}
+        {/* Quiz List */}
         <div className="space-y-6">
           <h3 className="text-2xl font-bold text-foreground text-center">
             {loading ? "Loading..." : quizzes.length > 0 ? "Available Quizzes" : "No Quizzes Yet"}
           </h3>
-          
+
           {!loading && quizzes.length > 0 && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {quizzes.map((quiz) => (
-                <Card 
-                  key={quiz.id} 
+                <Card
+                  key={quiz.id}
                   className="border-0 hover:shadow-xl transition-all duration-300"
                   style={{ boxShadow: "var(--shadow-card)" }}
                 >
@@ -80,9 +93,7 @@ const QuizSection = () => {
                       <span className="inline-flex px-3 py-1 rounded-full text-xs font-semibold bg-primary/10 text-primary">
                         {quiz.difficulty}
                       </span>
-                      <span className="text-sm text-muted-foreground">
-                        {quiz.subject}
-                      </span>
+                      <span className="text-sm text-muted-foreground">{quiz.subject}</span>
                     </div>
                     <Button className="w-full" onClick={() => handleTakeQuiz(quiz.id)}>
                       Take Quiz
@@ -104,9 +115,24 @@ const QuizSection = () => {
 
         {/* CTA */}
         <div className="text-center mt-12">
-          <Button size="lg" variant="outline" className="border-2" onClick={() => navigate("/auth")}>
-            Sign in to Create Quiz
-          </Button>
+          {session ? (
+            <Button
+              size="lg"
+              className="bg-blue-600 hover:bg-blue-700 text-white border-2"
+              onClick={handleCreateQuiz}
+            >
+              Create New Quiz
+            </Button>
+          ) : (
+            <Button
+              size="lg"
+              variant="outline"
+              className="border-2"
+              onClick={() => navigate("/auth")}
+            >
+              Sign in to Create Quiz
+            </Button>
+          )}
         </div>
       </div>
     </section>
